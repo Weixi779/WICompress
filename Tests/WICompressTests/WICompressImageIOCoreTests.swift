@@ -1092,6 +1092,44 @@ struct WICompressImageIOCoreTests {
         #expect(candidate == smallerHighQuality)
     }
 
+    @Test("Downsampled crops keep the oriented anchor in Process and Target", arguments: 1...8)
+    func downsampledCropOrientation(_ orientation: Int) throws {
+        let input = try Self.quadrantJPEG(width: 257, height: 129, orientation: orientation)
+        let anchor = WICropAnchor(x: 0.75, y: 0.75)
+        let crop = WIImageCrop(aspectRatio: .square, anchor: anchor)
+        let output = WIImageOutput(representation: .png)
+        let reference = try WICompressor.process(
+            input,
+            using: WIImageProcess(sizing: .original, crop: crop, output: output)
+        )
+        let processed = try WICompressor.process(
+            input,
+            using: WIImageProcess(
+                sizing: .resize(using: WIImageResize.maximumPixelSize(32)),
+                crop: crop,
+                output: output
+            )
+        )
+        let compressed = try WICompressor.compress(
+            input,
+            to: WICompressionTarget(
+                maxBytes: 100_000,
+                sizing: WICompressionSizing(maximumPixelSize: 32, aspectRatio: .square, anchor: anchor),
+                output: output
+            )
+        )
+
+        for result in [processed, compressed] {
+            #expect(result.pixelSize == WIPixelSize(width: 32, height: 32))
+            #expect(try Self.imageInfo(result.data).orientation == 1)
+            for (x, y) in [(3, 3), (28, 3), (3, 28), (28, 28)] {
+                let expected = try Self.pixelColor(reference.data, x: x * 4 + 2, y: y * 4 + 2)
+                let actual = try Self.pixelColor(result.data, x: x, y: y)
+                Self.expectColor(actual, matches: expected, "Crop at (\(x), \(y)) for EXIF \(orientation)")
+            }
+        }
+    }
+
     @Test("Target aspect-ratio crop honors its normalized anchor")
     func targetAspectRatioCropHonorsAnchor() throws {
         let inputData = try Self.quadrantJPEG(width: 8, height: 4, orientation: 1)

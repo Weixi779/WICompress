@@ -255,6 +255,55 @@ struct WIImageProcessTests {
         )
     }
 
+    @Test(
+        "Crop subsampling leaves enough pixels on both axes",
+        arguments: [
+            (4_283, 5_712, 720, 960, 4),
+            (4_284, 4_284, 960, 960, 4),
+            (8_000, 2_000, 500, 960, 2),
+            (8_000, 2_000, 500, 250, 8),
+            (1_919, 3_000, 960, 960, nil),
+            (1, 5_712, 1, 960, nil),
+            (300, 300, 600, 600, nil),
+        ] as [(Int, Int, Int, Int, Int?)]
+    )
+    func cropSubsampling(
+        width: Int,
+        height: Int,
+        outputWidth: Int,
+        outputHeight: Int,
+        expected: Int?
+    ) {
+        let geometry = RenderGeometry(
+            sourceRect: Rect(x: 1, y: 0, width: Double(width), height: Double(height)),
+            canvasSize: WIPixelSize(width: outputWidth, height: outputHeight),
+            destinationRect: Rect(x: 0, y: 0, width: Double(outputWidth), height: Double(outputHeight)),
+            canvasBackground: nil
+        )
+        #expect(geometry.subsampleFactor(for: .jpeg, hasAlpha: false) == expected)
+        #expect(geometry.subsampleFactor(for: .heif, hasAlpha: false) == expected)
+        #expect(geometry.subsampleFactor(for: .heif, hasAlpha: true) == nil)
+        #expect(geometry.subsampleFactor(for: .png, hasAlpha: false) == nil)
+        #expect(geometry.subsampleFactor(for: .unknown, hasAlpha: false) == nil)
+    }
+
+    @Test("Crop edges follow actual oriented decode dimensions, including full-size fallback")
+    func cropDecodeBounds() {
+        let geometry = RenderGeometry(
+            sourceRect: Rect(x: 0, y: 1_428, width: 4_284, height: 4_284),
+            canvasSize: WIPixelSize(width: 960, height: 960),
+            destinationRect: Rect(x: 0, y: 0, width: 960, height: 960),
+            canvasBackground: nil
+        )
+        let display = WIPixelSize(width: 4_284, height: 5_712)
+        let decoded = WIPixelSize(width: 1_072, height: 1_428)
+        #expect(geometry.sourceRect(from: display, to: display) == geometry.sourceRect)
+        #expect(
+            geometry.sourceRect(from: display, to: decoded)
+                == Rect(x: 0, y: 357, width: 1_072, height: 1_071)
+        )
+    }
+
     @Test("Landscape ratio crop resolves at the requested anchor")
     func landscapeRatioCrop() throws {
         let crop = try WIImageCrop.aspectRatio(

@@ -83,13 +83,17 @@ extension ImageReader {
     }
 
     package func decodedImage(
-        options: ImageDecodeOptions = .init()
+        options: ImageDecodeOptions = .init(),
+        subsampleFactor: Int? = nil
     ) throws(ImageIOError) -> CGImage {
         try validateDecodableSource()
 
-        let properties: [CFString: Any] = [
+        var properties: [CFString: Any] = [
             kCGImageSourceShouldCacheImmediately: options.cacheImmediately
         ]
+        if let subsampleFactor {
+            properties[kCGImageSourceSubsampleFactor] = subsampleFactor
+        }
         guard let image = source.decodedImage(at: 0, options: properties) else {
             throw .imageDecodeFailed
         }

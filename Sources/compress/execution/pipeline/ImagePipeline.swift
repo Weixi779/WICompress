@@ -230,29 +230,24 @@ package final class ImagePipeline {
         let sourceImage: CGImage
         let sourceRect: Rect
         let orientation: WIImageOrientation
-        if usesFullOrientedSource(geometry) {
-            if let maximumPixelSize = thumbnailMaximumPixelSize(
-                for: geometry
-            ) {
-                sourceImage = try decodedThumbnail(
-                    maximumPixelSize: maximumPixelSize
-                )
-                sourceRect = Rect(
-                    x: 0,
-                    y: 0,
-                    width: Double(sourceImage.width),
-                    height: Double(sourceImage.height)
-                )
-                orientation = .up
-            } else {
-                sourceImage = try decodedImage()
-                sourceRect = geometry.sourceRect
-                orientation = descriptor.orientation
-            }
+        if usesFullOrientedSource(geometry), let limit = thumbnailMaximumPixelSize(for: geometry) {
+            sourceImage = try decodedThumbnail(maximumPixelSize: limit)
+            sourceRect = Rect(
+                x: 0,
+                y: 0,
+                width: Double(sourceImage.width),
+                height: Double(sourceImage.height)
+            )
+            orientation = .up
         } else {
-            sourceImage = try decodedImage()
-            sourceRect = geometry.sourceRect
+            let factor = geometry.subsampleFactor(for: descriptor.format, hasAlpha: descriptor.hasAlpha)
+            sourceImage = try decodedImage(subsampleFactor: factor)
             orientation = descriptor.orientation
+            let decodedSize = WIPixelSize(width: sourceImage.width, height: sourceImage.height)
+            sourceRect = geometry.sourceRect(
+                from: descriptor.orientedPixelSize,
+                to: decodedSize.oriented(by: orientation)
+            )
         }
         try checkCancellation()
 
@@ -280,9 +275,13 @@ package final class ImagePipeline {
         return image
     }
 
-    private func decodedImage() throws(WICompressError) -> CGImage {
+    private func decodedImage(subsampleFactor: Int?) throws(WICompressError) -> CGImage {
         try Self.imageIO { () throws(ImageIOError) in
-            try reader.decodedImage()
+            // Let the draw consume subsampled pixels without forcing an eager decode first.
+            try reader.decodedImage(
+                options: ImageDecodeOptions(cacheImmediately: subsampleFactor == nil),
+                subsampleFactor: subsampleFactor
+            )
         }
     }
 
@@ -438,4 +437,29 @@ struct RenderGeometry: Sendable, Equatable {
     let canvasSize: WIPixelSize
     let destinationRect: Rect
     let canvasBackground: WIColor?
+
+    func subsampleFactor(for format: ImageFormat, hasAlpha: Bool?) -> Int? {
+        // Keep the original sampling of transparent edges and PNG crops.
+        guard hasAlpha != true, format == .jpeg || format == .heif else { return nil }
+
+        // Leave enough source pixels for both axes, even for non-proportional resizing.
+        let ratio = min(
+            sourceRect.width / destinationRect.width,
+            sourceRect.height / destinationRect.height
+        )
+        return [8, 4, 2].first { Double($0) <= ratio }
+    }
+
+    func sourceRect(from displaySize: WIPixelSize, to decodedSize: WIPixelSize) -> Rect {
+        guard displaySize != decodedSize else { return sourceRect }
+
+        // ImageIO can round each axis independently or return a larger image.
+        let width = Double(displaySize.width)
+        let height = Double(displaySize.height)
+        let x = sourceRect.x / width * Double(decodedSize.width)
+        let y = sourceRect.y / height * Double(decodedSize.height)
+        let right = (sourceRect.x + sourceRect.width) / width * Double(decodedSize.width)
+        let bottom = (sourceRect.y + sourceRect.height) / height * Double(decodedSize.height)
+        return Rect(x: x, y: y, width: right - x, height: bottom - y)
+    }
 }
