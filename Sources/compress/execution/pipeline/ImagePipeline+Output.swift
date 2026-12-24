@@ -25,6 +25,7 @@ struct ImageDestination: Sendable, Equatable {
     let destinationType: UTType
     let jpegBackground: WIJPEGBackground?
     let colorSpace: DestinationColorSpace
+    let metadata: ImageMetadataOptions
     let isWritable: Bool
 
     var destinationFormat: ImageFormat {
@@ -46,6 +47,7 @@ extension ImagePipeline {
             destinationType: destination.type,
             jpegBackground: destination.jpegBackground,
             colorSpace: colorSpace,
+            metadata: output.metadata,
             isWritable: isWritable
         )
     }

@@ -409,6 +409,63 @@ struct WICompressImageIOCoreTests {
         #expect(outputData.count < inputData.count)
     }
 
+    private static func metadataImage(typeIdentifier: String) throws -> Data {
+        let properties: [CFString: Any] = [
+            kCGImagePropertyGPSDictionary: [
+                kCGImagePropertyGPSLatitudeRef: "N",
+                kCGImagePropertyGPSLatitude: 10.0,
+                kCGImagePropertyGPSLongitudeRef: "E",
+                kCGImagePropertyGPSLongitude: 20.0
+            ],
+            kCGImagePropertyTIFFDictionary: [
+                kCGImagePropertyTIFFModel: "Camera",
+                kCGImagePropertyTIFFArtist: "Artist",
+                kCGImagePropertyTIFFCopyright: "Rights"
+            ],
+            kCGImagePropertyExifDictionary: [
+                kCGImagePropertyExifLensModel: "Lens",
+                kCGImagePropertyExifExposureTime: 0.05,
+                kCGImagePropertyExifDateTimeOriginal: "2020:01:02 03:04:05"
+            ]
+        ]
+        return try solidImageData(
+            typeIdentifier: typeIdentifier,
+            width: 48,
+            height: 32,
+            properties: properties as CFDictionary
+        )
+    }
+
+    @Test(
+        "Public metadata selections retain only requested categories",
+        arguments: UInt(0)...ImageMetadataOptions.all.rawValue
+    )
+    func pipelineMetadataCompatibility(_ rawValue: UInt) throws {
+        let selection = ImageMetadataOptions(rawValue: rawValue)
+        let input = try Self.metadataImage(typeIdentifier: "public.jpeg")
+        let output = WIImageOutput(representation: .jpeg(), metadata: selection)
+        let process = WIImageProcess(sizing: .original, output: output)
+        let target = try WICompressionTarget(maxBytes: 100_000, output: output)
+        let processed = try WICompressor.process(input, using: process)
+        let compressed = try WICompressor.compress(input, to: target)
+
+        for result in [processed, compressed] {
+            let source = try #require(CGImageSourceCreateWithData(result.data as CFData, nil))
+            let fields = try #require(
+                CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any]
+            )
+            let exif = fields[kCGImagePropertyExifDictionary] as? [AnyHashable: Any]
+            let tiff = fields[kCGImagePropertyTIFFDictionary] as? [AnyHashable: Any]
+
+            #expect((fields[kCGImagePropertyGPSDictionary] != nil) == selection.contains(.gps))
+            #expect((exif?[kCGImagePropertyExifLensModel] != nil) == selection.contains(.exif))
+            #expect((exif?[kCGImagePropertyExifExposureTime] != nil) == selection.contains(.exif))
+            #expect((tiff?[kCGImagePropertyTIFFModel] != nil) == selection.contains(.tiff))
+            #expect((tiff?[kCGImagePropertyTIFFArtist] != nil) == selection.contains(.tiff))
+            #expect((tiff?[kCGImagePropertyTIFFCopyright] != nil) == selection.contains(.tiff))
+        }
+    }
+
     @Test("Preserve metadata keeps GPS and orientation tag when copying from source")
     func preserveMetadataUsesCopyFromSourceBehavior() throws {
         let url = try Self.resource("real_heic_4032x3024_o6_gps_hdr", extension: "heic")
@@ -1127,6 +1184,31 @@ struct WICompressImageIOCoreTests {
             differsFrom: rightEdge,
             "center crop should remove the right edge"
         )
+    }
+
+    @Test(
+        "Target JPEG search respects the selected metadata across quality attempts",
+        arguments: [ImageMetadataOptions.strip, .gps, .preserve.subtracting(.gps), .preserve]
+    )
+    func targetJPEGMetadataSelection(_ metadata: ImageMetadataOptions) throws {
+        let url = try Self.resource("real_heic_4032x3024_o6_gps_hdr", extension: "heic")
+        let data = try Data(contentsOf: url)
+        let input = try Self.imageInfo(data)
+        try #require(input.hasGPS && input.orientation == 6)
+
+        let target = try WICompressionTarget(
+            maxBytes: 120_000,
+            sizing: WICompressionSizing(maximumPixelSize: 960),
+            output: WIImageOutput(representation: .jpeg(), metadata: metadata)
+        )
+        let result = try WICompressor.compress(data, to: target)
+        let output = try Self.imageInfo(result.data)
+
+        #expect(result.format == .jpeg)
+        #expect(result.data.count <= target.maxBytes)
+        #expect(output.hasGPS == metadata.contains(.gps))
+        #expect(output.orientation == 1)
+        #expect(output.displayHeight > output.displayWidth)
     }
 
     @Test("Target crop preserves metadata while baking orientation")

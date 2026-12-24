@@ -122,7 +122,7 @@ extension ImageReader {
             orientation: orientation,
             frameCount: frameCount,
             hasAlpha: properties.boolValue(for: kCGImagePropertyHasAlpha),
-            metadata: metadataOptions(in: properties),
+            metadata: ImageMetadata(properties).options,
             hasUnmodeledMetadata: hasUnmodeledMetadata(
                 in: source,
                 properties: properties
@@ -178,12 +178,12 @@ extension ImageReader {
     }
 }
 
-private extension CGImageSource {
-    var inspectionFrameCount: Int {
+extension CGImageSource {
+    fileprivate var inspectionFrameCount: Int {
         CGImageSourceGetCount(self)
     }
 
-    var inspectionType: UTType? {
+    fileprivate var inspectionType: UTType? {
         (CGImageSourceGetType(self) as String?).flatMap(UTType.init)
     }
 

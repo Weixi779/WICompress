@@ -125,24 +125,17 @@ extension ImagePipeline {
 
         try checkCancellation()
         let data: Data
-        if canTranscodeFromSource(
-            process: process,
-            geometry: geometry,
-            quality: quality,
-            output: output
-        ) {
-            data = try transcodeSource(
-                output: output,
-                metadata: process.output.metadata,
-                quality: quality
-            )
+        if
+            process.crop == nil,
+            !geometry.changesPixelSize,
+            process.output.representation == .preserve,
+            !output.colorSpace.requiresConversion,
+            canTranscodeFromSource(output: output, quality: quality)
+        {
+            data = try transcodeSource(output: output, quality: quality)
         } else {
-            data = try renderAndEncode(
-                geometry: processRender(from: geometry),
-                output: output,
-                metadata: process.output.metadata,
-                quality: quality
-            )
+            let frame = try renderFrame(geometry: processRender(from: geometry), output: output)
+            data = try encodeRendered(frame, output: output, quality: quality)
         }
         try checkCancellation()
 
@@ -167,38 +160,7 @@ extension ImagePipeline {
             return false
         }
 
-        return (
-            !descriptor.hasUnmodeledMetadata
-                || process.output.metadata.preservesUnmodeledMetadata
-        )
-            && descriptor.metadata.isSubset(of: process.output.metadata)
-            && (
-                process.output.metadata != .strip
-                    || descriptor.orientation == .up
-            )
-    }
-
-    private func canTranscodeFromSource(
-        process: WIImageProcess,
-        geometry: ProcessGeometry,
-        quality: Double?,
-        output: ImageDestination
-    ) -> Bool {
-        process.crop == nil
-            && geometry.changesPixelSize == false
-            && process.output.representation == .preserve
-            && output.colorSpace.requiresConversion == false
-            && (
-                process.output.metadata != .strip
-                    || descriptor.orientation == .up
-            )
-            && reader.canTranscode(
-                as: output.destinationType,
-                options: ImageTranscodeOptions(
-                    compressionQuality: quality,
-                    metadata: process.output.metadata
-                )
-            )
+        return canKeepOriginalMetadata(output.metadata)
     }
 
     private func processRender(

@@ -352,15 +352,9 @@ struct WIImageOperationsTests {
             ]
         ]
 
-        let options = ImageReader.metadataOptions(in: properties)
-        let exifOnly = ImageReader.metadataProperties(
-            in: properties,
-            keeping: .exif
-        )
-        let makerNotesOnly = ImageReader.metadataProperties(
-            in: properties,
-            keeping: .makerNotes
-        )
+        let metadata = ImageMetadata(properties)
+        let exifOnly = metadata.properties(keeping: .exif)
+        let makerNotesOnly = metadata.properties(keeping: .makerNotes)
         let exifOnlyDictionary = exifOnly[
             kCGImagePropertyExifDictionary
         ] as? [AnyHashable: Any]
@@ -368,8 +362,8 @@ struct WIImageOperationsTests {
             kCGImagePropertyExifDictionary
         ] as? [AnyHashable: Any]
 
-        #expect(options.contains(.exif))
-        #expect(options.contains(.makerNotes))
+        #expect(metadata.options.contains(.exif))
+        #expect(metadata.options.contains(.makerNotes))
         #expect(
             exifOnlyDictionary?[kCGImagePropertyExifExposureTime] != nil
         )
@@ -406,9 +400,53 @@ struct WIImageOperationsTests {
             ]
         ]
 
-        let options = ImageReader.metadataOptions(in: properties)
+        let options = ImageMetadata(properties).options
 
         #expect(options == .makerNotes)
+    }
+
+    @Test(
+        "Selecting metadata before and after creating a frame gives the same fields",
+        arguments: UInt(0)...ImageMetadataOptions.all.rawValue
+    )
+    func metadataSelection(_ rawValue: UInt) {
+        let selection = ImageMetadataOptions(rawValue: rawValue)
+        let source: [CFString: Any] = [
+            kCGImagePropertyExifDictionary: [
+                kCGImagePropertyExifExposureTime: 0.05,
+                kCGImagePropertyExifMakerNote: Data([1, 2])
+            ],
+            kCGImagePropertyExifAuxDictionary: ["LensID": 1],
+            kCGImagePropertyMakerAppleDictionary: ["17": 1],
+            kCGImagePropertyGPSDictionary: [kCGImagePropertyGPSLatitude: 35.0],
+            kCGImagePropertyTIFFDictionary: [
+                kCGImagePropertyTIFFOrientation: 6,
+                kCGImagePropertyTIFFModel: "Test"
+            ],
+            kCGImagePropertyIPTCDictionary: [
+                kCGImagePropertyIPTCImageOrientation: "L",
+                kCGImagePropertyIPTCObjectName: "Test"
+            ]
+        ]
+
+        let metadata = ImageMetadata(source, keeping: selection)
+        let fields = metadata.properties(keeping: .preserve)
+        let filtered = ImageMetadata(source).properties(keeping: selection)
+        #expect(metadata.options == selection)
+        #expect(NSDictionary(dictionary: fields).isEqual(to: filtered))
+
+        let exif = fields[kCGImagePropertyExifDictionary] as? [AnyHashable: Any]
+        let tiff = fields[kCGImagePropertyTIFFDictionary] as? [AnyHashable: Any]
+        let iptc = fields[kCGImagePropertyIPTCDictionary] as? [AnyHashable: Any]
+        #expect((exif?[kCGImagePropertyExifExposureTime] != nil) == selection.contains(.exif))
+        #expect((exif?[kCGImagePropertyExifMakerNote] != nil) == selection.contains(.makerNotes))
+        #expect((fields[kCGImagePropertyExifAuxDictionary] != nil) == selection.contains(.exif))
+        #expect((fields[kCGImagePropertyMakerAppleDictionary] != nil) == selection.contains(.makerNotes))
+        #expect((fields[kCGImagePropertyGPSDictionary] != nil) == selection.contains(.gps))
+        #expect((tiff?[kCGImagePropertyTIFFModel] != nil) == selection.contains(.tiff))
+        #expect((iptc?[kCGImagePropertyIPTCObjectName] != nil) == selection.contains(.iptc))
+        #expect(tiff?[kCGImagePropertyTIFFOrientation] == nil)
+        #expect(iptc?[kCGImagePropertyIPTCImageOrientation] == nil)
     }
 
     @Test("Unsupported destinations fail before encoding")

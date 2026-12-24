@@ -6,7 +6,6 @@
 //  Copyright © 2024 weixi. Licensed under Apache-2.0.
 //
 
-import CoreGraphics
 import Foundation
 import WICompressDomain
 import WIImageDomain
@@ -195,92 +194,25 @@ extension ImagePipeline {
         pixelSize: WIPixelSize,
         initialQuality: Double?
     ) throws -> PreparedTargetEncoding {
-        let renderedImage = try renderedImageIfNeeded(
-            target: target,
-            sizing: sizing,
-            output: output,
-            pixelSize: pixelSize,
-            quality: initialQuality
-        )
-        let outputPixelSize = renderedImage.map {
-            WIPixelSize(validWidth: $0.width, height: $0.height)
-        } ?? pixelSize
-
-        return PreparedTargetEncoding(
-            pixelSize: outputPixelSize
-        ) { (quality: Double?) throws in
-            try self.encodeTargetCandidate(
-                renderedImage,
-                target: target,
-                output: output,
-                quality: quality
-            )
-        }
-    }
-
-    private func encodeTargetCandidate(
-        _ renderedImage: CGImage?,
-        target: WICompressionTarget,
-        output: ImageDestination,
-        quality: Double?
-    ) throws(WICompressError) -> Data {
-        if let renderedImage {
-            return try encodeRendered(
-                renderedImage,
-                output: output,
-                metadata: target.output.metadata,
-                quality: quality
-            )
-        }
-        return try transcodeSource(
-            output: output,
-            metadata: target.output.metadata,
-            quality: quality
-        )
-    }
-
-    private func renderedImageIfNeeded(
-        target: WICompressionTarget,
-        sizing: TargetGeometry,
-        output: ImageDestination,
-        pixelSize: WIPixelSize,
-        quality: Double?
-    ) throws -> CGImage? {
-        if canTranscodeFromSource(
-            target: target,
-            sizing: sizing,
-            output: output,
-            pixelSize: pixelSize,
-            quality: quality
-        ) {
-            return nil
+        if
+            !sizing.hasCrop,
+            pixelSize == sizing.sourcePixelSize,
+            target.output.representation == .preserve,
+            !output.colorSpace.requiresConversion,
+            canTranscodeFromSource(output: output, quality: initialQuality)
+        {
+            return PreparedTargetEncoding(pixelSize: pixelSize) { quality in
+                try self.transcodeSource(output: output, quality: quality)
+            }
         }
 
-        return try render(
+        let frame = try renderFrame(
             geometry: targetRender(sizing: sizing, pixelSize: pixelSize),
             output: output
         )
-    }
-
-    private func canTranscodeFromSource(
-        target: WICompressionTarget,
-        sizing: TargetGeometry,
-        output: ImageDestination,
-        pixelSize: WIPixelSize,
-        quality: Double?
-    ) -> Bool {
-        !sizing.hasCrop
-            && pixelSize == sizing.sourcePixelSize
-            && target.output.representation == .preserve
-            && !output.colorSpace.requiresConversion
-            && (target.output.metadata != .strip || descriptor.orientation == .up)
-            && reader.canTranscode(
-                as: output.destinationType,
-                options: ImageTranscodeOptions(
-                    compressionQuality: quality,
-                    metadata: target.output.metadata
-                )
-            )
+        return PreparedTargetEncoding(pixelSize: frame.pixelSize) { quality in
+            try self.encodeRendered(frame, output: output, quality: quality)
+        }
     }
 
     private func canReturnOriginal(
@@ -298,12 +230,7 @@ extension ImagePipeline {
             return false
         }
 
-        let preservesUnmodeledMetadata = !descriptor.hasUnmodeledMetadata
-            || target.output.metadata.preservesUnmodeledMetadata
-        let preservesMetadata = descriptor.metadata.isSubset(of: target.output.metadata)
-        let preservesOrientation = target.output.metadata != .strip
-            || descriptor.orientation == .up
-        return preservesUnmodeledMetadata && preservesMetadata && preservesOrientation
+        return canKeepOriginalMetadata(output.metadata)
     }
 
     private func targetRender(

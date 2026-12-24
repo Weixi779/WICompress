@@ -138,7 +138,7 @@ source content.
 
 Working pixels are reusable only within the same request and geometry:
 
-- quality-only attempts reuse the same rendered `CGImage`;
+- quality-only attempts reuse one `ImageFrame` containing the rendered pixels and metadata selected for that size;
 - a geometry change derives new pixels from the immutable original source;
 - encoded candidate Data never becomes the source of the next attempt;
 - source-transcode and original paths do not create a working bitmap.

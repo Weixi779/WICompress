@@ -126,7 +126,7 @@ Crop ratio、anchor 与基础 sizing constraint 在循环前解析。搜索可�
 
 Working pixels 只能在同一请求、同一 geometry 下复用：
 
-- 仅 quality 变化的尝试复用同一张 rendered `CGImage`；
+- 仅 quality 变化时，复用同一个 `ImageFrame`，其中包含渲染后的像素和为该尺寸筛选的 metadata。
 - geometry 变化时从不可变原始 source 产生新 pixels；
 - encoded candidate Data 永远不会成为下一次尝试的 source；
 - source-transcode 与 original path 不创建 working bitmap。

@@ -14,7 +14,7 @@ public struct ImageFrame {
     public let image: CGImage
     public let orientation: WIImageOrientation
 
-    let metadataProvenance: MetadataProvenance?
+    let metadata: ImageMetadata?
 
     public var pixelSize: WIPixelSize {
         WIPixelSize(width: image.width, height: image.height)
@@ -27,29 +27,36 @@ public struct ImageFrame {
     ) {
         self.image = image
         self.orientation = orientation
-        self.metadataProvenance = nil
+        self.metadata = nil
     }
 
     init(
         image: CGImage,
         orientation: WIImageOrientation,
-        metadataProvenance: MetadataProvenance?
+        metadata: ImageMetadata?
     ) {
         self.image = image
         self.orientation = orientation
-        self.metadataProvenance = metadataProvenance
+        self.metadata = metadata
     }
 }
 
 extension ImageReader {
     package func frame(
         _ image: CGImage,
-        orientation: WIImageOrientation = .up
+        orientation: WIImageOrientation = .up,
+        keeping selection: ImageMetadataOptions
     ) -> ImageFrame {
-        ImageFrame(
+        guard
+            !selection.isEmpty,
+            let properties = source.inspectionProperties(at: 0)
+        else {
+            return ImageFrame(image: image, orientation: orientation)
+        }
+        return ImageFrame(
             image: image,
             orientation: orientation,
-            metadataProvenance: Self.metadataProvenance(source)
+            metadata: ImageMetadata(properties, keeping: selection)
         )
     }
 }
