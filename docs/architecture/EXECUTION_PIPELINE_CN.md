@@ -57,8 +57,11 @@ Inspection、decode、Rendering 与 encode 是能力名称，不是公共或可�
 不依赖 source 的 request invariant 可以在创建 Reader 前检查。进入 source-dependent work
 后，Pipeline 创建一个 `ImageReader`，只 inspect 原始 source 一次，并持有其不可变
 `ImageDescriptor`。Descriptor 包含 format、byte count、pixel size、orientation、frame
-count、Alpha、metadata categories 与 gain-map presence 等稳定 encoded facts。只有 output
-decision 需要时才按需读取 source color。
+count、Alpha 和 metadata categories 等稳定 encoded facts。只有 output decision 需要时才按需读取
+source color。
+
+Pipeline 在读取输入和检查编码结果时都跳过 gain map 查询。即使图片含有 gain map，内部
+descriptor 的已废弃字段 `hasGainMap` 也会填入 `false`。处理流程不依赖该字段做决策。
 
 为建立 `WIResult` 而检查新 encoded result，不会替换或修改原始 descriptor。
 

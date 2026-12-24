@@ -61,8 +61,12 @@ Source-independent request invariants can be checked before creating a reader.
 Once source-dependent work begins, the Pipeline creates one `ImageReader`,
 inspects the original source once, and holds its immutable `ImageDescriptor`.
 The descriptor contains stable encoded facts such as format, byte count, pixel
-size, orientation, frame count, Alpha, metadata categories, and gain-map
-presence. Source color is read lazily only when an output decision needs it.
+size, orientation, frame count, Alpha, and metadata categories. Source color is
+read lazily only when an output decision needs it.
+
+The Pipeline skips the auxiliary gain map query for both input and encoded
+output. Its private descriptors carry `false` for the deprecated `hasGainMap`
+field even when a gain map exists. No processing decision uses this field.
 
 An inspection of newly encoded result data used to construct `WIResult` does
 not replace or mutate the original descriptor.

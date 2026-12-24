@@ -652,6 +652,20 @@ struct WICompressImageIOCoreTests {
         #expect(max(outputInfo.displayWidth, outputInfo.displayHeight) <= 600)
     }
 
+    @available(iOS 14.1, macOS 11.0, *)
+    @available(*, deprecated)
+    @Test("Only public inspection reports the legacy gain map flag")
+    func gainMapInspectionIsSkippedByPipeline() throws {
+        let url = try Self.resource("real_heic_4032x3024_o1_gps_hdr", extension: "heic")
+        let data = try Data(contentsOf: url)
+        try #require(Self.hasGainMap(data))
+
+        #expect(try ImageReader.inspect(data).hasGainMap)
+        #expect(try ImageReader.inspect(contentsOf: url).hasGainMap)
+        #expect(try ImagePipeline(data: data).descriptor.hasGainMap == false)
+        #expect(try ImagePipeline(contentsOf: url).descriptor.hasGainMap == false)
+    }
+
     @Test("JPEG with an ISO gain map keeps its container type through inspection and processing")
     func jpegWithISOGainMapKeepsContainerType() throws {
         let url = try Self.resource("real_jpeg_128x128_iso_gainmap", extension: "jpg")
