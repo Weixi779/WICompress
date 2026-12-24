@@ -85,9 +85,13 @@ flowchart LR
 时，`transcode(as:options:)` 从编码源写入，不暴露像素。它是一种能力，不承诺任意
 options 组合都是无损的。
 
-`ImageFrame.encode(as:options:)` 负责写入调用方或 Reader 解码出的像素。Reader
-生成的 Frame 带有私有 metadata provenance；调用方用 `CGImage` 构造的 Frame 不会
-凭空制造来源 metadata。
+`ImageReader.image()` 和 `thumbnail()` 生成的 `ImageFrame` 保存已建模的 metadata。
+即使 Reader 已释放，调用方仍可在 `ImageFrame.encode(as:options:)` 时选择保留哪些类别。
+直接用 `CGImage` 构造的 Frame 不带源图 metadata。
+
+Pipeline 渲染时只取像素。渲染完成后，Reader 将按输出要求筛选的 metadata 与渲染结果
+放入同一个 `ImageFrame`，底层属性字典留在 `WIImageIO` 内。选择 `.strip` 时跳过
+这次额外的源属性读取。初次检查仍会识别 metadata 类别，供原样返回和转码决策使用。
 
 `ImageReader.canDecode` 与 `canEncode` 反映当前 ImageIO runtime 注册的类型。Capability
 属于 runtime 与目标 type，不属于 `ImageDescriptor`。

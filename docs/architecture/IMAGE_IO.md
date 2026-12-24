@@ -92,9 +92,16 @@ requested type, quality, maximum pixel size, and metadata selection can be
 represented without exposing pixels. It is a capability, not a promise that
 every option combination is lossless.
 
-`ImageFrame.encode(as:options:)` writes caller-owned or decoded pixels. A frame
-created by a Reader carries private metadata provenance; a frame constructed
-from a caller's `CGImage` does not invent source metadata.
+`ImageReader.image()` and `thumbnail()` return an `ImageFrame` with the
+modeled metadata. Callers can select categories in `ImageFrame.encode(as:options:)`
+even after releasing the Reader. A frame created directly from a `CGImage`
+carries no source metadata.
+
+The Pipeline decodes only the pixels for rendering. The Reader then pairs the
+rendered pixels with the requested metadata in an `ImageFrame`. The underlying
+property dictionaries stay inside `WIImageIO`. With `.strip`, the Reader skips
+this extra source property read. Initial inspection still classifies metadata
+for passthrough and transcode decisions.
 
 `ImageReader.canDecode` and `canEncode` report the current ImageIO runtime's
 registered types. Capability belongs to the runtime and destination type, not

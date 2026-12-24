@@ -8,7 +8,6 @@
 
 import CoreGraphics
 import Foundation
-import UniformTypeIdentifiers
 import WICompressDomain
 import WIImageDomain
 import WIImageIO
@@ -123,6 +122,17 @@ package final class ImagePipeline {
         }
     }
 
+    func canKeepOriginalMetadata(_ selection: ImageMetadataOptions) -> Bool {
+        descriptor.metadata.isSubset(of: selection)
+            && (!descriptor.hasUnmodeledMetadata || selection.preservesUnmodeledMetadata)
+            && canKeepSourceOrientation(for: selection)
+    }
+
+    private func canKeepSourceOrientation(for selection: ImageMetadataOptions) -> Bool {
+        // Stripping the orientation tag requires baking the transform into the pixels.
+        selection != .strip || descriptor.orientation == .up
+    }
+
     func originalResult() throws(WICompressError) -> WIResult {
         WIResult(
             data: try originalData(),
@@ -156,99 +166,56 @@ package final class ImagePipeline {
         )
     }
 
-    func transcodeSource(
+    func canTranscodeFromSource(
         output: ImageDestination,
-        metadata: ImageMetadataOptions,
         quality: Double?
-    ) throws(WICompressError) -> Data {
-        try transcodeSource(
-            as: output.destinationType,
-            metadata: metadata,
-            quality: quality
-        )
+    ) -> Bool {
+        canKeepSourceOrientation(for: output.metadata)
+            && reader.canTranscode(
+                as: output.destinationType,
+                options: ImageTranscodeOptions(compressionQuality: quality, metadata: output.metadata)
+            )
     }
 
-    func renderAndEncode(
-        geometry: RenderGeometry,
-        output: ImageDestination,
-        metadata: ImageMetadataOptions,
-        quality: Double?
-    ) throws -> Data {
-        let image = try render(
-            geometry: geometry,
-            output: output
-        )
-        try checkCancellation()
-        let data = try encodeRendered(
-            image,
-            output: output,
-            metadata: metadata,
-            quality: quality
-        )
-        try checkCancellation()
-        return data
-    }
-
-    func render(
+    func renderFrame(
         geometry: RenderGeometry,
         output: ImageDestination
-    ) throws -> CGImage {
-        return try render(
+    ) throws -> ImageFrame {
+        let image = try render(
             geometry: geometry,
             destinationFormat: output.destinationFormat,
             jpegBackground: output.jpegBackground,
             outputColorSpace: output.colorSpace
         )
+        try checkCancellation()
+        return reader.frame(image, keeping: output.metadata)
     }
 
     func encodeRendered(
-        _ image: CGImage,
+        _ frame: ImageFrame,
         output: ImageDestination,
-        metadata: ImageMetadataOptions,
         quality: Double?
     ) throws(WICompressError) -> Data {
-        try encodeRendered(
-            image,
-            as: output.destinationType,
-            metadata: metadata,
-            quality: quality
-        )
+        // The rendered frame already contains only the metadata selected for this request.
+        let options = ImageEncodeOptions(compressionQuality: quality, metadata: .preserve)
+        return try Self.imageIO { () throws(ImageIOError) in
+            try frame.encode(as: output.destinationType, options: options)
+        }
     }
 
-    private func transcodeSource(
-        as destinationType: UTType,
-        metadata: ImageMetadataOptions,
+    func transcodeSource(
+        output: ImageDestination,
         quality: Double?
     ) throws(WICompressError) -> Data {
         let options = ImageTranscodeOptions(
             compressionQuality: quality,
-            metadata: metadata
+            metadata: output.metadata
         )
         return try Self.imageIO { () throws(ImageIOError) in
             try reader.transcode(
-                as: destinationType,
+                as: output.destinationType,
                 options: options
             )
-        }
-    }
-
-    private func encodeRendered(
-        _ image: CGImage,
-        as destinationType: UTType,
-        metadata: ImageMetadataOptions,
-        quality: Double?
-    ) throws(WICompressError) -> Data {
-        let options = ImageEncodeOptions(
-            compressionQuality: quality,
-            metadata: metadata
-        )
-        return try Self.imageIO { () throws(ImageIOError) in
-            try reader
-                .frame(image)
-                .encode(
-                    as: destinationType,
-                    options: options
-                )
         }
     }
 
@@ -315,7 +282,7 @@ package final class ImagePipeline {
 
     private func decodedImage() throws(WICompressError) -> CGImage {
         try Self.imageIO { () throws(ImageIOError) in
-            try reader.image().image
+            try reader.decodedImage()
         }
     }
 
@@ -326,7 +293,7 @@ package final class ImagePipeline {
             maximumPixelSize: maximumPixelSize
         )
         return try Self.imageIO { () throws(ImageIOError) in
-            try reader.thumbnail(options: options).image
+            try reader.decodedThumbnail(options: options)
         }
     }
 

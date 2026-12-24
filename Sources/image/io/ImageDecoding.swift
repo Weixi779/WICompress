@@ -75,6 +75,16 @@ extension ImageReader {
     public func image(
         options: ImageDecodeOptions = .init()
     ) throws(ImageIOError) -> ImageFrame {
+        frame(
+            try decodedImage(options: options),
+            orientation: descriptor.orientation,
+            keeping: .preserve
+        )
+    }
+
+    package func decodedImage(
+        options: ImageDecodeOptions = .init()
+    ) throws(ImageIOError) -> CGImage {
         try validateDecodableSource()
 
         let properties: [CFString: Any] = [
@@ -83,18 +93,23 @@ extension ImageReader {
         guard let image = source.decodedImage(at: 0, options: properties) else {
             throw .imageDecodeFailed
         }
-
-        return ImageFrame(
-            image: image,
-            orientation: descriptor.orientation,
-            metadataProvenance: Self.metadataProvenance(source)
-        )
+        return image
     }
 
     /// Decodes a thumbnail and optionally applies its display orientation.
     public func thumbnail(
         options: ImageThumbnailOptions = .init()
     ) throws(ImageIOError) -> ImageFrame {
+        frame(
+            try decodedThumbnail(options: options),
+            orientation: options.appliesOrientationTransform ? .up : descriptor.orientation,
+            keeping: .preserve
+        )
+    }
+
+    package func decodedThumbnail(
+        options: ImageThumbnailOptions = .init()
+    ) throws(ImageIOError) -> CGImage {
         try validateDecodableSource()
 
         var properties: [CFString: Any] = [
@@ -109,14 +124,7 @@ extension ImageReader {
         guard let image = source.decodedThumbnail(at: 0, options: properties) else {
             throw .imageDecodeFailed
         }
-
-        return ImageFrame(
-            image: image,
-            orientation: options.appliesOrientationTransform
-                ? .up
-                : descriptor.orientation,
-            metadataProvenance: Self.metadataProvenance(source)
-        )
+        return image
     }
 
     private func validateDecodableSource() throws(ImageIOError) {

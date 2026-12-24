@@ -53,10 +53,7 @@ extension ImageFrame {
         as type: UTType,
         options: ImageEncodeOptions = .init()
     ) throws(ImageIOError) -> Data {
-        var properties = metadataProvenance?.properties(
-            keeping: options.metadata
-        ) ?? [:]
-
+        var properties = metadata?.properties(keeping: options.metadata) ?? [:]
         if let compressionQuality = options.compressionQuality {
             properties[kCGImageDestinationLossyCompressionQuality] = compressionQuality
         }
