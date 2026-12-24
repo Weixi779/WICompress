@@ -652,6 +652,32 @@ struct WICompressImageIOCoreTests {
         #expect(max(outputInfo.displayWidth, outputInfo.displayHeight) <= 600)
     }
 
+    @Test("JPEG with an ISO gain map keeps its container type through inspection and processing")
+    func jpegWithISOGainMapKeepsContainerType() throws {
+        let url = try Self.resource("real_jpeg_128x128_iso_gainmap", extension: "jpg")
+        let data = try Data(contentsOf: url)
+
+        let descriptor = try ImageReader.inspect(data)
+        let fileDescriptor = try ImageReader.inspect(contentsOf: url)
+        #expect(descriptor.type == .jpeg)
+        #expect(fileDescriptor.type == .jpeg)
+
+        let original = try WICompressor.process(
+            data,
+            using: WIImageProcess(
+                sizing: .original,
+                quality: nil,
+                output: WIImageOutput(metadata: .preserve)
+            )
+        )
+        #expect(original.data == data)
+        #expect(original.format == .jpeg)
+
+        let encoded = try WICompressor.process(data)
+        #expect(encoded.format == .jpeg)
+        #expect(encoded.data.starts(with: [0xFF, 0xD8]))
+    }
+
     @Test("Explicit same-format JPEG still rewrites instead of returning original")
     func explicitSameFormatJPEGDoesNotReturnOriginal() throws {
         let url = try Self.resource("real_jpeg_738x1302_recompressed", extension: "jpg")
