@@ -115,11 +115,15 @@ orientation from copied metadata, and writes the frame orientation explicitly.
 Maker notes are treated independently even though ImageIO stores them inside
 the Exif dictionary.
 
-Unmodeled metadata is kept only when the caller requests complete preservation,
-or complete preservation minus GPS. The second form enables the dedicated
-GPS-removal transcode without silently discarding unknown metadata. Every other
-selective request prevents unknown fields from passing through a source-copy
-path.
+Only `.preserve` and `.preserve.subtracting(.gps)` allow unmodeled metadata
+through source transcoding. The destination determines which fields survive.
+
+When only GPS needs removal and the format, dimensions and quality are unchanged,
+JPEG and HEIC use `CGImageDestinationCopyImageSource` with metadata merging and
+GPS exclusion. For PNG this can leave coordinates in the `eXIf` chunk. PNG uses
+`CGImageDestinationAddImageFromSource` with `NSNull()` for the GPS dictionary
+and `kCGImageMetadataShouldExcludeGPS` set to true. This targets standard GPS
+fields. Private tags and arbitrary text may still contain location information.
 
 ## Scheduling and lifetime
 

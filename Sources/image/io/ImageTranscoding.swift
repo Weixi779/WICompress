@@ -36,7 +36,7 @@ public struct ImageTranscodeOptions: Hashable, Sendable {
 }
 
 extension ImageReader {
-    /// Transcodes the encoded source without decoding pixels when the options allow it.
+    /// Transcodes directly from the source when ImageIO supports the requested options.
     public func transcode(
         as type: UTType,
         options: ImageTranscodeOptions = .init()
@@ -50,6 +50,12 @@ extension ImageReader {
         switch method {
         case .addImageFromSource:
             return try addImageFromSource(as: type, options: options)
+        case .addPNGExcludingGPS:
+            // CopyImageSource can remove GPS from XMP but leave coordinates in PNG's eXIf chunk.
+            return try transcodedData(as: type, properties: [
+                kCGImagePropertyGPSDictionary: NSNull(),
+                kCGImageMetadataShouldExcludeGPS: true,
+            ])
         case .copyImageSourceExcludingGPS:
             return try copyImageSourceExcludingGPS(as: type)
         }
@@ -71,6 +77,7 @@ extension ImageReader {
 
     private enum TranscodeMethod {
         case addImageFromSource
+        case addPNGExcludingGPS
         case copyImageSourceExcludingGPS
     }
 
@@ -102,7 +109,7 @@ extension ImageReader {
             return nil
         }
 
-        return .copyImageSourceExcludingGPS
+        return type == .png ? .addPNGExcludingGPS : .copyImageSourceExcludingGPS
     }
 
     private func addImageFromSource(

@@ -102,9 +102,14 @@ Pipeline 渲染时只取像素。渲染完成后，Reader 将按输出要求筛�
 模块会过滤底层字典、从复制的 metadata 中移除显示方向，并显式写入 Frame 的
 orientation。虽然 ImageIO 把 maker notes 放在 Exif 字典里，这里仍把它作为独立类别。
 
-只有调用方要求完整 preserve，或者“完整 preserve 但删除 GPS”时，才保留未建模
-metadata。后者用于专门的 GPS-removal transcode，不会顺带丢弃未知 metadata；其他选择性
-请求不会让未知字段穿过 source-copy 路径。
+只有 `.preserve` 和 `.preserve.subtracting(.gps)` 允许未建模的 metadata 通过源转码路径。
+实际能保留哪些字段取决于目标格式和编码器。
+
+同格式、原尺寸、未指定质量且只需移除 GPS 时，JPEG 和 HEIC 通过
+`CGImageDestinationCopyImageSource` 合并 metadata 并排除 GPS。PNG 使用这条路径时，
+`eXIf` 块可能残留坐标。因此 PNG 改用 `CGImageDestinationAddImageFromSource`，
+将 GPS 字典设为 `NSNull()`，同时将 `kCGImageMetadataShouldExcludeGPS` 设为 true。
+这项处理针对标准 GPS 字段，私有标签和自由文本仍可能包含位置信息。
 
 ## 调度与生命周期
 

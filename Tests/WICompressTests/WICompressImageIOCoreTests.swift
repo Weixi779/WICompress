@@ -466,6 +466,37 @@ struct WICompressImageIOCoreTests {
         }
     }
 
+    @Test("PNG GPS exclusion removes coordinates and keeps unrelated metadata and pixels")
+    func pngExcludingGPS() throws {
+        let input = try Self.metadataImage(typeIdentifier: "public.png")
+        try #require(try Self.imageInfo(input).hasGPS)
+        let pixels = try Self.decodedPixels(input)
+        let output = WIImageOutput(metadata: .preserve.subtracting(.gps))
+        let process = WIImageProcess(sizing: .original, quality: nil, output: output)
+        let target = try WICompressionTarget(maxBytes: 100_000, output: output)
+        let processed = try WICompressor.process(input, using: process)
+        let compressed = try WICompressor.compress(input, to: target)
+
+        for result in [processed, compressed] {
+            #expect(result.format == .png)
+            #expect(try Self.decodedPixels(result.data) == pixels)
+            let source = try #require(CGImageSourceCreateWithData(result.data as CFData, nil))
+            let fields = try #require(
+                CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any]
+            )
+            #expect(fields[kCGImagePropertyGPSDictionary] == nil)
+            if let metadata = CGImageSourceCopyMetadataAtIndex(source, 0, nil) {
+                for key in [kCGImagePropertyGPSLatitude, kCGImagePropertyGPSLongitude] {
+                    #expect(CGImageMetadataCopyTagMatchingImageProperty(
+                        metadata, kCGImagePropertyGPSDictionary, key
+                    ) == nil)
+                }
+            }
+            let tiff = fields[kCGImagePropertyTIFFDictionary] as? [AnyHashable: Any]
+            #expect(tiff?[kCGImagePropertyTIFFArtist] as? String == "Artist")
+        }
+    }
+
     @Test("Preserve metadata keeps GPS and orientation tag when copying from source")
     func preserveMetadataUsesCopyFromSourceBehavior() throws {
         let url = try Self.resource("real_heic_4032x3024_o6_gps_hdr", extension: "heic")
