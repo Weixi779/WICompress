@@ -103,11 +103,14 @@ Pixel-changing work 通过 ImageIO 取得 image 或 thumbnail，再只把已解�
 融合为一次最终 raster draw，然后由 ImageIO 编码 rendered frame。不会把中间 encoded
 Data 再送入第二次 pixel operation。
 
-Process 和 Target 只在裁切了部分原图、输入为 JPEG 或 HEIF 且 ImageIO 未报告 Alpha 时
-尝试降采样。按裁切框与绘制区域的宽高比，从 8、4、2 中选择仍能覆盖两个方向的最大
-倍数，传给 `kCGImageSourceSubsampleFactor`。根据实际解码尺寸换算显示方向下的裁切框
-边界，兼容 ImageIO 返回更大图像的情况。方向仍由渲染器处理一次。采样变化可能改变像素
-和文件体积，Target 仍按实际编码结果检查原字节上限。
+整图缩小和局部裁切共用同一套解码选择。对 ImageIO 未报告 Alpha 的 JPEG 和 HEIF
+输入，Process 和 Target 按源区域与绘制区域的宽高比，从 8、4、2 中选择仍能覆盖
+两个方向的最大倍数，优先使用 `kCGImageSourceSubsampleFactor`。渲染器只应用一次
+方向变换。即使 ImageIO 返回更大的图像，也按实际解码尺寸换算显示方向下的源区域。
+
+没有合适的倍率时，整图缩小仍使用已应用方向变换的缩略图，局部裁切仍按原尺寸解码。
+PNG 和带 Alpha 的输入沿用这一行为。采样变化可能改变像素和文件体积，Target 仍按
+实际编码结果检查原字节上限。
 
 ## Target 反馈搜索
 
