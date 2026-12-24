@@ -51,7 +51,7 @@ Reader 创建时只 inspection 一次。只需要 descriptor 的调用方可以�
 | `frameCount` | 编码帧数；像素操作只接受单帧。 |
 | `hasAlpha` | ImageIO 能给出时的 alpha 事实；`nil` 表示未知。 |
 | `metadata` | 源图中已建模的 metadata 类别。 |
-| `hasGainMap` | ImageIO 是否暴露 HDR gain map。 |
+| `hasGainMap` | 已废弃。公开读取入口仍会检查索引 0 的 `kCGImageAuxiliaryDataTypeHDRGainMap`。 |
 
 Color space 通过 `colorSpace()` 按需读取：解析它可能发生 decode，因此它不是廉价的
 descriptor 事实。

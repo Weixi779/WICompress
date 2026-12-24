@@ -34,9 +34,13 @@ let fileDescriptor = try ImageReader.inspect(contentsOf: fileURL)
 ```
 
 The descriptor reports encoded type and format, byte count, stored and display-oriented
-pixel sizes, orientation, frame count, alpha information, modeled metadata categories,
-and gain-map presence. `hasAlpha` is optional because some containers cannot provide a
-reliable answer during property inspection.
+pixel sizes, orientation, frame count, alpha information, and modeled metadata categories.
+`hasAlpha` is optional because some containers cannot provide a reliable answer during
+property inspection.
+
+`hasGainMap` is deprecated. Public readers still check for
+`kCGImageAuxiliaryDataTypeHDRGainMap` at index zero. To check for a specific gain map
+type, pass it to ImageIO’s `CGImageSourceCopyAuxiliaryDataInfoAtIndex` directly.
 
 ## Decode a thumbnail
 

@@ -55,7 +55,7 @@ short-lived convenience for callers that only need the descriptor.
 | `frameCount` | Number of encoded frames. Pixel operations require exactly one. |
 | `hasAlpha` | ImageIO's alpha fact when available; `nil` means unknown. |
 | `metadata` | Modeled metadata categories present in the source. |
-| `hasGainMap` | Whether ImageIO exposes an HDR gain map. |
+| `hasGainMap` | Deprecated. Public readers still check for `kCGImageAuxiliaryDataTypeHDRGainMap` at index zero. |
 
 Color space is intentionally read on demand with `colorSpace()`: resolving it
 may decode the image and therefore is not a cheap descriptor fact.

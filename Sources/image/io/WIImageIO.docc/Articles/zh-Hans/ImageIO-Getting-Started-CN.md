@@ -33,8 +33,11 @@ let fileDescriptor = try ImageReader.inspect(contentsOf: fileURL)
 ```
 
 Descriptor 包含编码类型与格式、字节数、存储与展示像素尺寸、方向、帧数、Alpha、
-已建模 metadata 类别和 gain map。`hasAlpha` 是 optional，因为部分容器在属性检查阶段
-无法给出可靠结论。
+已建模 metadata 类别。`hasAlpha` 是 optional，因为部分容器在属性检查阶段无法给出可靠结论。
+
+`hasGainMap` 已废弃。公开读取入口仍会检查索引 0 的 `kCGImageAuxiliaryDataTypeHDRGainMap`。
+如需判断是否包含某种 gain map，请直接调用 ImageIO 的
+`CGImageSourceCopyAuxiliaryDataInfoAtIndex` 并传入对应类型。
 
 ## 解码缩略图
 

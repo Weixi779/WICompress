@@ -52,7 +52,7 @@ package final class ImagePipeline {
             input: .data(data),
             cancellation: cancellation,
             reader: Self.imageIO { () throws(ImageIOError) in
-                try ImageReader(data)
+                try ImageReader(data, inspectGainMap: false)
             }
         )
     }
@@ -65,7 +65,7 @@ package final class ImagePipeline {
             input: .file(url),
             cancellation: cancellation,
             reader: Self.imageIO { () throws(ImageIOError) in
-                try ImageReader(contentsOf: url)
+                try ImageReader(contentsOf: url, inspectGainMap: false)
             }
         )
     }
@@ -135,7 +135,7 @@ package final class ImagePipeline {
         for data: Data
     ) throws(WICompressError) -> WIResult {
         let outputDescriptor = try Self.imageIO { () throws(ImageIOError) in
-            try ImageReader(data).descriptor
+            try ImageReader(data, inspectGainMap: false).descriptor
         }
 
         guard outputDescriptor.frameCount == 1 else {

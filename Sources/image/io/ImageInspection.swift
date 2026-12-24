@@ -21,6 +21,9 @@ public struct ImageDescriptor: Sendable, Equatable {
     public let hasAlpha: Bool?
     public let metadata: ImageMetadataOptions
     package let hasUnmodeledMetadata: Bool
+
+    /// Whether ImageIO exposes `kCGImageAuxiliaryDataTypeHDRGainMap` at index zero.
+    @available(*, deprecated, message: "Use ImageIO to query the specific gain map type you need.")
     public let hasGainMap: Bool
 
     public var format: ImageFormat {
@@ -35,20 +38,24 @@ public struct ImageDescriptor: Sendable, Equatable {
 extension ImageReader {
     /// Opens encoded image data for inspection and pixel operations.
     public convenience init(_ data: Data) throws(ImageIOError) {
-        let source = try Self.imageSource(data)
-        self.init(
-            source: source,
-            descriptor: try Self.descriptor(source, byteCount: data.count)
-        )
+        try self.init(data, inspectGainMap: true)
     }
 
     /// Opens an encoded image file by passing its URL directly to ImageIO.
     public convenience init(contentsOf url: URL) throws(ImageIOError) {
+        try self.init(contentsOf: url, inspectGainMap: true)
+    }
+
+    package convenience init(_ data: Data, inspectGainMap: Bool) throws(ImageIOError) {
+        let source = try Self.imageSource(data)
+        let descriptor = try Self.descriptor(source, byteCount: data.count, inspectGainMap: inspectGainMap)
+        self.init(source: source, descriptor: descriptor)
+    }
+
+    package convenience init(contentsOf url: URL, inspectGainMap: Bool) throws(ImageIOError) {
         let (source, byteCount) = try Self.imageSource(contentsOf: url)
-        self.init(
-            source: source,
-            descriptor: try Self.descriptor(source, byteCount: byteCount)
-        )
+        let descriptor = try Self.descriptor(source, byteCount: byteCount, inspectGainMap: inspectGainMap)
+        self.init(source: source, descriptor: descriptor)
     }
 
     /// Inspects encoded image data without decoding its pixels.
@@ -80,7 +87,8 @@ extension ImageReader {
 
     private static func descriptor(
         _ source: CGImageSource,
-        byteCount: Int
+        byteCount: Int,
+        inspectGainMap: Bool
     ) throws(ImageIOError) -> ImageDescriptor {
         // Reading image properties can make ImageIO report HEIC for a JPEG with an ISO gain map.
         let containerType = source.inspectionType
@@ -119,7 +127,8 @@ extension ImageReader {
                 in: source,
                 properties: properties
             ),
-            hasGainMap: hasGainMap(in: source)
+            // The pipeline never exposes this field and can skip copying auxiliary image data.
+            hasGainMap: inspectGainMap && hasGainMap(in: source)
         )
     }
 
