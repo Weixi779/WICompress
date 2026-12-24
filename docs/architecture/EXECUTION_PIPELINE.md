@@ -113,13 +113,18 @@ Alpha, and color conversion are fused into one final raster draw. The rendered
 frame is then encoded by ImageIO. No intermediate encoded Data is fed into a
 second pixel operation.
 
-For a partial crop, Process and Target can decode JPEG and HEIF sources at
-a reduced resolution if ImageIO does not report an alpha channel. The largest
-of 2, 4 and 8 that still covers both destination axes is passed to
-`kCGImageSourceSubsampleFactor`. The crop edges are mapped to the actual
-oriented decode dimensions, including when ImageIO returns a larger image.
-The renderer still applies orientation once. Sampling can change pixels and
-encoded size. Target checks the resulting bytes against the original limit.
+For both full-image resizing and partial crops, Process and Target prefer
+`kCGImageSourceSubsampleFactor` for JPEG and HEIF inputs when ImageIO does
+not report alpha. They select the largest of 8, 4 and 2 that covers both
+destination axes. The renderer applies orientation once and uses the actual
+oriented decode dimensions to map the source rectangle, even if ImageIO
+returns a larger image.
+
+Without an eligible factor, full-image reductions still use an oriented
+thumbnail and partial crops use full-resolution decoding. This preserves
+the existing paths for PNG and sources with alpha. Sampling can change
+pixels and encoded size. Target checks the resulting bytes against the
+original limit.
 
 ## Target Feedback Search
 

@@ -230,7 +230,12 @@ package final class ImagePipeline {
         let sourceImage: CGImage
         let sourceRect: Rect
         let orientation: WIImageOrientation
-        if usesFullOrientedSource(geometry), let limit = thumbnailMaximumPixelSize(for: geometry) {
+        let factor = geometry.subsampleFactor(for: descriptor.format, hasAlpha: descriptor.hasAlpha)
+        if
+            factor == nil,
+            usesFullOrientedSource(geometry),
+            let limit = thumbnailMaximumPixelSize(for: geometry)
+        {
             sourceImage = try decodedThumbnail(maximumPixelSize: limit)
             sourceRect = Rect(
                 x: 0,
@@ -240,7 +245,6 @@ package final class ImagePipeline {
             )
             orientation = .up
         } else {
-            let factor = geometry.subsampleFactor(for: descriptor.format, hasAlpha: descriptor.hasAlpha)
             sourceImage = try decodedImage(subsampleFactor: factor)
             orientation = descriptor.orientation
             let decodedSize = WIPixelSize(width: sourceImage.width, height: sourceImage.height)
@@ -439,7 +443,7 @@ struct RenderGeometry: Sendable, Equatable {
     let canvasBackground: WIColor?
 
     func subsampleFactor(for format: ImageFormat, hasAlpha: Bool?) -> Int? {
-        // Keep the original sampling of transparent edges and PNG crops.
+        // Keep the existing sampling of transparent edges and PNG sources.
         guard hasAlpha != true, format == .jpeg || format == .heif else { return nil }
 
         // Leave enough source pixels for both axes, even for non-proportional resizing.

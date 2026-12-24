@@ -256,7 +256,7 @@ struct WIImageProcessTests {
     }
 
     @Test(
-        "Crop subsampling leaves enough pixels on both axes",
+        "Subsampling leaves enough pixels on both axes",
         arguments: [
             (4_283, 5_712, 720, 960, 4),
             (4_284, 4_284, 960, 960, 4),
@@ -267,7 +267,7 @@ struct WIImageProcessTests {
             (300, 300, 600, 600, nil),
         ] as [(Int, Int, Int, Int, Int?)]
     )
-    func cropSubsampling(
+    func subsamplingFactor(
         width: Int,
         height: Int,
         outputWidth: Int,
@@ -281,10 +281,76 @@ struct WIImageProcessTests {
             canvasBackground: nil
         )
         #expect(geometry.subsampleFactor(for: .jpeg, hasAlpha: false) == expected)
+        #expect(geometry.subsampleFactor(for: .jpeg, hasAlpha: nil) == expected)
         #expect(geometry.subsampleFactor(for: .heif, hasAlpha: false) == expected)
         #expect(geometry.subsampleFactor(for: .heif, hasAlpha: true) == nil)
         #expect(geometry.subsampleFactor(for: .png, hasAlpha: false) == nil)
+        #expect(geometry.subsampleFactor(for: .png, hasAlpha: nil) == nil)
         #expect(geometry.subsampleFactor(for: .unknown, hasAlpha: false) == nil)
+    }
+
+    @Test(
+        "Full-image resizing uses the subsampled JPEG and HEIC pixels in Process and Target",
+        arguments: [
+            ("real_jpeg_2098x1350_landscape", "jpg", 4),
+            ("real_heic_4032x3024_o1_gps_hdr", "heic", 8),
+        ]
+    )
+    func fullImageSubsampling(name: String, ext: String, factor: Int) throws {
+        let input = try Self.resourceData(name, extension: ext)
+        let descriptor = try ImageReader.inspect(input)
+        let limit = 480
+        let resize = WIImageResize.maximumPixelSize(limit)
+        let expectedSize = try resize.targetSize(for: descriptor.orientedPixelSize)
+        let output = WIImageOutput(representation: .png)
+        let processed = try WICompressor.process(
+            input,
+            using: WIImageProcess(
+                sizing: .resize(using: resize),
+                output: output
+            )
+        )
+        let compressed = try WICompressor.compress(
+            input,
+            to: WICompressionTarget(
+                maxBytes: 4_000_000,
+                sizing: WICompressionSizing(maximumPixelSize: limit),
+                output: output
+            )
+        )
+
+        // Both fixtures are upright. Draw ImageIO's actual decode at the final size.
+        let source = try #require(CGImageSourceCreateWithData(input as CFData, nil))
+        let options: [CFString: Any] = [
+            kCGImageSourceShouldCacheImmediately: false,
+            kCGImageSourceSubsampleFactor: factor,
+        ]
+        let sampled = try #require(CGImageSourceCreateImageAtIndex(source, 0, options as CFDictionary))
+        let colorSpace = try #require(sampled.colorSpace)
+        let context = try #require(
+            CGContext(
+                data: nil,
+                width: expectedSize.width,
+                height: expectedSize.height,
+                bitsPerComponent: 8,
+                bytesPerRow: 0,
+                space: colorSpace,
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+            )
+        )
+        context.interpolationQuality = .high
+        context.setRenderingIntent(.relativeColorimetric)
+        context.draw(
+            sampled,
+            in: CGRect(x: 0, y: 0, width: expectedSize.width, height: expectedSize.height)
+        )
+        let reference = try Self.pngData(#require(context.makeImage()))
+        let expected = try Self.redValues(in: reference, x: limit / 2)
+        for result in [processed, compressed] {
+            #expect(result.pixelSize == expectedSize)
+            let actual = try Self.redValues(in: result.data, x: limit / 2)
+            #expect(actual == expected)
+        }
     }
 
     @Test("Crop edges follow actual oriented decode dimensions, including full-size fallback")
