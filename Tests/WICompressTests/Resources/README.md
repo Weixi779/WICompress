@@ -20,6 +20,7 @@ fixture interesting (orientation / gps / hdr / alpha / recompressed).
 | `real_heic_4032x3024_o6_gps_hdr.heic` | **o6**, GPS+gain map | 1440×1920(展示) | **方向修正**(宽高对调)+ HEIC 保真 |
 | `real_heic_5712x4284_o6_gps_hdr.heic` | 超大, o6, gain map | 1440×1920(展示) | 大图 + 1440 短边基线 + 方向 |
 | `real_heic_3001x2458_alpha_circle.heic` | **透明(alpha)**, sRGB | 1758×1440 | HEIC 圆形抠图透明保留;未来 alpha 处理基线 |
+| `real_jpeg_128x128_iso_gainmap.jpg` | JPEG，ISO 21496-1 增益图 | 128×128 | 检查属性、原样返回和重新编码后仍识别为 JPEG |
 | `real_jpeg_2098x1350_landscape.jpg` | landscape | 2098×1350(不缩放) | JPEG 只做 quality/metadata 处理的默认路径 |
 | `real_jpeg_738x1302_recompressed.jpg` | 已按 ~q0.55 存过 | 738×1302(不缩放) | **关键用例**:q0.6 重编码反而变大 → 验 `returnOriginal`/size 兜底 |
 | `real_jpeg_1155x1251_nearsquare.jpg` | 近方形、奇数尺寸 | 1154×1250 | 偶数尺寸规范化 |
@@ -30,6 +31,8 @@ fixture interesting (orientation / gps / hdr / alpha / recompressed).
 | `synthetic_tiny_1x1.png` | 1×1 退化 | 1×1 | 不放大极小图,防 pipeline 崩 |
 
 ## 备注
+
+- `real_jpeg_128x128_iso_gainmap.jpg` 来自 [Skia 的 gainmap_iso21496_1.jpg](https://github.com/google/skia/blob/447225f280728e6e1a961ac21843dcf65d878441/resources/images/gainmap_iso21496_1.jpg)，仅重命名。[BSD-3-Clause 许可](skia-BSD-3-Clause.txt)。
 
 - iPhone 来源真实图多为 **Display P3** → 正好用来锁「色彩 profile 保留」；`circle` 透明 HEIC 是 sRGB，用来覆盖另一类来源。
 - **HDR gain map**:三张相机 HEIC 带 gain map → 未来 gain-map preserve 特性的基线。

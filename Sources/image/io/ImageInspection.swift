@@ -82,6 +82,8 @@ extension ImageReader {
         _ source: CGImageSource,
         byteCount: Int
     ) throws(ImageIOError) -> ImageDescriptor {
+        // Reading image properties can make ImageIO report HEIC for a JPEG with an ISO gain map.
+        let containerType = source.inspectionType
         let frameCount = source.inspectionFrameCount
         guard frameCount > 0 else {
             throw .invalidImageData
@@ -106,7 +108,7 @@ extension ImageReader {
         }
 
         return ImageDescriptor(
-            type: source.inspectionType,
+            type: containerType,
             byteCount: byteCount,
             pixelSize: pixelSize,
             orientation: orientation,
