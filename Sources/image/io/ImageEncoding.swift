@@ -66,23 +66,28 @@ extension ImageFrame {
         as type: UTType,
         properties: [CFString: Any]
     ) throws(ImageIOError) -> Data {
-        let outputData = NSMutableData()
-        let destination = try Self.destination(as: type, writingTo: outputData)
-        destination.addFrame(image, properties: properties)
-
-        guard destination.finalizeFrame() else {
-            throw .imageEncodeFailed(type)
+        if type == .png {
+            // Avoid bridging a potentially large mutable PNG buffer into a second Data.
+            let output = PNGOutput()
+            guard
+                let consumer = output.makeConsumer(),
+                let destination = CGImageDestinationCreateWithDataConsumer(
+                    consumer,
+                    type.identifier as CFString,
+                    1,
+                    nil
+                )
+            else {
+                throw .imageEncodeFailed(type)
+            }
+            try write(to: destination, as: type, properties: properties)
+            return output.data
         }
-        return outputData as Data
-    }
 
-    private static func destination(
-        as type: UTType,
-        writingTo data: NSMutableData
-    ) throws(ImageIOError) -> CGImageDestination {
+        let output = NSMutableData()
         guard
             let destination = CGImageDestinationCreateWithData(
-                data,
+                output,
                 type.identifier as CFString,
                 1,
                 nil
@@ -90,7 +95,46 @@ extension ImageFrame {
         else {
             throw .imageEncodeFailed(type)
         }
-        return destination
+        try write(to: destination, as: type, properties: properties)
+        return output as Data
+    }
+
+    private func write(
+        to destination: CGImageDestination,
+        as type: UTType,
+        properties: [CFString: Any]
+    ) throws(ImageIOError) {
+        destination.addFrame(image, properties: properties)
+        guard destination.finalizeFrame() else {
+            throw .imageEncodeFailed(type)
+        }
+    }
+}
+
+private final class PNGOutput {
+    private(set) var data = Data()
+
+    func makeConsumer() -> CGDataConsumer? {
+        var callbacks = CGDataConsumerCallbacks(
+            putBytes: { info, bytes, count in
+                guard let info else { return 0 }
+                let output = Unmanaged<PNGOutput>.fromOpaque(info).takeUnretainedValue()
+                output.data.append(bytes.assumingMemoryBound(to: UInt8.self), count: count)
+                return count
+            },
+            releaseConsumer: { info in
+                guard let info else { return }
+                Unmanaged<PNGOutput>.fromOpaque(info).release()
+            }
+        )
+
+        // The consumer owns the callback context only after successful creation.
+        let context = Unmanaged.passRetained(self)
+        guard let consumer = CGDataConsumer(info: context.toOpaque(), cbks: &callbacks) else {
+            context.release()
+            return nil
+        }
+        return consumer
     }
 }
 
