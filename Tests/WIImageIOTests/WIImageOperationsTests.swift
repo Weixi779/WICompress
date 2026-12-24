@@ -292,6 +292,36 @@ struct WIImageOperationsTests {
         #expect(tiff?.intValue(for: kCGImagePropertyTIFFOrientation) != 6)
     }
 
+    @Test("PNG output keeps the frame pixels, orientation and selected metadata after encoding")
+    func pngFrameOutput() throws {
+        let input = try Self.encodedImage(
+            width: 64,
+            height: 20,
+            typeIdentifier: UTType.png.identifier,
+            orientation: 6,
+            hasGPS: true,
+            alpha: 240
+        )
+        let frame = try ImageReader(input).image()
+        let preserved = try autoreleasepool {
+            try frame.encode(as: .png, options: ImageEncodeOptions(metadata: .preserve))
+        }
+        let stripped = try frame.encode(as: .png)
+
+        let inputPixels = try #require(frame.image.dataProvider?.data) as Data
+        for data in [preserved, stripped] {
+            let reader = try ImageReader(data)
+            #expect(reader.descriptor.type == .png)
+            #expect(reader.descriptor.hasAlpha == true)
+            #expect(reader.descriptor.orientation == .right)
+            let image = try reader.image().image
+            let pixels = try #require(image.dataProvider?.data) as Data
+            #expect(pixels == inputPixels)
+        }
+        #expect(try Self.properties(in: preserved)[kCGImagePropertyGPSDictionary] != nil)
+        #expect(try Self.properties(in: stripped)[kCGImagePropertyGPSDictionary] == nil)
+    }
+
     @Test("Decoded frames snapshot metadata without retaining their reader")
     func frameMetadataLifetime() throws {
         let data = try Self.encodedImage(
@@ -460,6 +490,10 @@ struct WIImageOperationsTests {
 
         #expect(throws: ImageIOError.imageEncodeFailed(type)) {
             try ImageReader(data).transcode(as: type)
+        }
+        let frame = try ImageReader(data).image()
+        #expect(throws: ImageIOError.imageEncodeFailed(type)) {
+            try frame.encode(as: type)
         }
     }
 
