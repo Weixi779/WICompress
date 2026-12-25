@@ -210,21 +210,29 @@ struct WIImageOperationsTests {
         #expect(properties[kCGImagePropertyGPSDictionary] != nil)
     }
 
-    @Test("Transcode can remove GPS metadata without decoding pixels")
-    func transcodeExcludingGPS() throws {
+    @Test(
+        "Source copies remove GPS and remain readable after releasing the reader",
+        arguments: [UTType.jpeg, .heic]
+    )
+    func transcodeExcludingGPS(type: UTType) throws {
         let data = try Self.encodedImage(
-            width: 40,
-            height: 20,
-            typeIdentifier: UTType.jpeg.identifier,
+            width: 384,
+            height: 256,
+            typeIdentifier: type.identifier,
             orientation: 6,
             hasGPS: true
         )
         let metadata = ImageMetadataOptions.preserve.subtracting(.gps)
 
-        let transcodedData = try ImageReader(data).transcode(
-            as: .jpeg,
-            options: ImageTranscodeOptions(metadata: metadata)
-        )
+        let original = try ImageReader.inspect(data)
+        try #require(original.metadata.contains(.gps))
+
+        let transcodedData = try autoreleasepool {
+            try ImageReader(data).transcode(as: type, options: ImageTranscodeOptions(metadata: metadata))
+        }
+        let copy = try ImageReader(transcodedData)
+        #expect(copy.descriptor.type == type)
+        #expect(try copy.image().pixelSize == original.pixelSize)
         let properties = try Self.properties(in: transcodedData)
 
         #expect(properties.intValue(for: kCGImagePropertyOrientation) == 6)
@@ -235,9 +243,9 @@ struct WIImageOperationsTests {
             metadata: metadata
         )
         let reader = try ImageReader(data)
-        #expect(!reader.canTranscode(as: .jpeg, options: incompatibleOptions))
-        #expect(throws: ImageIOError.metadataTranscodeUnsupported(.jpeg)) {
-            try reader.transcode(as: .jpeg, options: incompatibleOptions)
+        #expect(!reader.canTranscode(as: type, options: incompatibleOptions))
+        #expect(throws: ImageIOError.metadataTranscodeUnsupported(type)) {
+            try reader.transcode(as: type, options: incompatibleOptions)
         }
     }
 

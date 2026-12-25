@@ -127,6 +127,12 @@ fields. Private tags and arbitrary text may still contain location information.
 
 ## Scheduling and lifetime
 
+Each encode or transcode creates an independent `EncodedDataOutput`. Its
+`CGDataConsumer` appends bytes to Swift `Data` and retains the callback context
+until release. The two add operations require `CGImageDestinationFinalize`.
+`CGImageDestinationCopyImageSource` completes the destination itself. Only a
+successful write returns the collected bytes.
+
 All operations are synchronous. `ImageReader` and `ImageFrame` are scoped
 operation values, not global registries or concurrency objects. The caller owns
 its actor/executor choice. High-level `WICompressor` async terminals provide
