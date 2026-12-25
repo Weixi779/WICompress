@@ -259,6 +259,10 @@ struct WIImageProcessTests {
         "Subsampling leaves enough pixels on both axes",
         arguments: [
             (4_283, 5_712, 720, 960, 4),
+            (4_284, 5_712, 535, 713, 8),
+            (4_284, 5_712, 536, 714, 4),
+            (4_284, 5_712, 1_071, 1_428, 4),
+            (4_284, 5_712, 1_072, 1_429, 2),
             (4_284, 4_284, 960, 960, 4),
             (8_000, 2_000, 500, 960, 2),
             (8_000, 2_000, 500, 250, 8),
@@ -280,13 +284,25 @@ struct WIImageProcessTests {
             destinationRect: Rect(x: 0, y: 0, width: Double(outputWidth), height: Double(outputHeight)),
             canvasBackground: nil
         )
-        #expect(geometry.subsampleFactor(for: .jpeg, hasAlpha: false) == expected)
-        #expect(geometry.subsampleFactor(for: .jpeg, hasAlpha: nil) == expected)
-        #expect(geometry.subsampleFactor(for: .heif, hasAlpha: false) == expected)
-        #expect(geometry.subsampleFactor(for: .heif, hasAlpha: true) == nil)
-        #expect(geometry.subsampleFactor(for: .png, hasAlpha: false) == nil)
-        #expect(geometry.subsampleFactor(for: .png, hasAlpha: nil) == nil)
-        #expect(geometry.subsampleFactor(for: .unknown, hasAlpha: false) == nil)
+        #expect(geometry.maximumSubsampleFactor == expected)
+    }
+
+    @Test(
+        "Subsampling is limited to JPEG and HEIF without known alpha",
+        arguments: [
+            (.jpeg, false, true),
+            (.jpeg, nil, true),
+            (.jpeg, true, false),
+            (.heif, false, true),
+            (.heif, nil, true),
+            (.heif, true, false),
+            (.png, false, false),
+            (.png, nil, false),
+            (.unknown, false, false),
+        ] as [(ImageFormat, Bool?, Bool)]
+    )
+    func supportsSubsampling(format: ImageFormat, hasAlpha: Bool?, expected: Bool) {
+        #expect(ImagePipeline.supportsSubsampling(format: format, hasAlpha: hasAlpha) == expected)
     }
 
     @Test(
