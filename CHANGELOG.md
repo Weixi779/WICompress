@@ -5,6 +5,39 @@ All notable changes to WICompress will be documented in this file.
 The format is based on Keep a Changelog, and this project follows Semantic
 Versioning.
 
+## [Unreleased]
+
+### Fixed
+
+- Fix a case where preserving the source format converted JPEG images with
+  ISO gain maps to HEIF. WICompress now reads the container type first.
+- Remove standard GPS coordinates from the PNG `eXIf` chunk when excluding
+  GPS during same-format source transcoding. Private fields and free text
+  may still contain location information.
+
+### Changed
+
+- Use ImageIO subsampling for eligible JPEG and HEIF resizes and resized crops.
+  Detail, encoded size and the final dimensions selected by Target can change.
+  Peak memory can increase on some high-resolution 10-bit HEIC inputs.
+- Skip unused gain map queries during compression and reuse selected metadata
+  across quality attempts at the same rendered size.
+- Collect encoded frames, source transcodes and GPS-filtered copies directly
+  in Swift `Data` through `CGDataConsumer`.
+
+### Deprecated
+
+- `WIImageIO.ImageDescriptor.hasGainMap` only checks the legacy Apple HDR gain
+  map at index zero. Use `CGImageSourceCopyAuxiliaryDataInfoAtIndex` to
+  query the specific auxiliary image type you need.
+  Clients treating warnings as errors should migrate before upgrading.
+
+## [2.0.1] - 2026-08-03
+
+### Changed
+
+- Refresh the Luban 2 comparison previews in both READMEs.
+
 ## [2.0.0] - 2026-08-02
 
 WICompress 2.0 replaces the 1.x policy surface with two explicit product
