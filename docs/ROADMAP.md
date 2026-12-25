@@ -1,6 +1,6 @@
 # WICompress Roadmap
 
-This file contains only confirmed follow-up areas after 2.0. It is not a release
+This file contains only confirmed follow-up areas after 2.1. It is not a release
 contract. Current behavior belongs in the
 [architecture documentation](architecture/README.md).
 
@@ -19,12 +19,8 @@ contract. Current behavior belongs in the
 - Evaluate key-level metadata selection for namespaces such as XMP and PNG text
   without exposing raw ImageIO property dictionaries as the primary API.
 
-## Decode efficiency
+## Benchmarking
 
-- Investigate crop-aware downsampling. A crop currently tends to decode the
-  complete image; a future implementation could calculate the minimum source
-  sampling density required by the crop and destination before decoding.
-
-Any algorithmic change should be measured with the
+Measure algorithmic changes with the
 [target-compression benchmark](../benchmarks/target-compression/README.md)
-instead of becoming a speculative production option.
+before exposing new options.
