@@ -113,6 +113,11 @@ orientation。虽然 ImageIO 把 maker notes 放在 Exif 字典里，这里仍�
 
 ## 调度与生命周期
 
+每次编码或转码都会创建独立的 `EncodedDataOutput`。`CGDataConsumer` 将字节追加到
+Swift `Data`，并持有回调上下文直至释放。用 `AddImage` 或 `AddImageFromSource`
+写入后需要调用 `CGImageDestinationFinalize`。`CGImageDestinationCopyImageSource`
+自行完成写入。只有写入成功才会返回收集到的数据。
+
 全部操作都是同步的。`ImageReader` 与 `ImageFrame` 是 scoped operation value，
 不是全局 registry 或并发对象。调用方决定 actor/executor；高层 `WICompressor` 的异步
 terminal 会在这些 primitive 外部提供自己的调度与取消。

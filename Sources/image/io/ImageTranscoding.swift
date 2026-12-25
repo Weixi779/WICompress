@@ -134,18 +134,15 @@ extension ImageReader {
             throw .imageInfoUnavailable
         }
 
-        let outputData = NSMutableData()
-        let destination = try Self.destination(as: type, writingTo: outputData)
-
         let options: [CFString: Any] = [
             kCGImageDestinationMetadata: metadata,
             kCGImageDestinationMergeMetadata: true,
             kCGImageMetadataShouldExcludeGPS: true,
         ]
-        guard destination.copyTranscodedSource(source, options: options) else {
-            throw .imageEncodeFailed(type)
+        // CopyImageSource completes the destination itself. Do not finalize it again.
+        return try EncodedDataOutput.write(as: type) { destination in
+            CGImageDestinationCopyImageSource(destination, source, options as CFDictionary, nil)
         }
-        return outputData as Data
     }
 
     private func validateTranscodableSource() throws(ImageIOError) {
@@ -159,71 +156,15 @@ extension ImageReader {
         as type: UTType,
         properties: [CFString: Any]
     ) throws(ImageIOError) -> Data {
-        let outputData = NSMutableData()
-        let destination = try Self.destination(as: type, writingTo: outputData)
-        destination.addTranscodedImage(
-            from: source,
-            at: 0,
-            properties: properties
-        )
-
-        guard destination.finalizeTranscode() else {
-            throw .imageEncodeFailed(type)
+        try EncodedDataOutput.write(as: type) { destination in
+            CGImageDestinationAddImageFromSource(destination, source, 0, properties as CFDictionary)
+            return CGImageDestinationFinalize(destination)
         }
-        return outputData as Data
-    }
-
-    private static func destination(
-        as type: UTType,
-        writingTo data: NSMutableData
-    ) throws(ImageIOError) -> CGImageDestination {
-        guard
-            let destination = CGImageDestinationCreateWithData(
-                data,
-                type.identifier as CFString,
-                1,
-                nil
-            )
-        else {
-            throw .imageEncodeFailed(type)
-        }
-        return destination
     }
 }
 
 private extension CGImageSource {
     func transcodeMetadata(at index: Int) -> CGImageMetadata? {
         CGImageSourceCopyMetadataAtIndex(self, index, nil)
-    }
-}
-
-private extension CGImageDestination {
-    func addTranscodedImage(
-        from source: CGImageSource,
-        at index: Int,
-        properties: [CFString: Any]
-    ) {
-        CGImageDestinationAddImageFromSource(
-            self,
-            source,
-            index,
-            properties as CFDictionary
-        )
-    }
-
-    func copyTranscodedSource(
-        _ source: CGImageSource,
-        options: [CFString: Any]
-    ) -> Bool {
-        CGImageDestinationCopyImageSource(
-            self,
-            source,
-            options as CFDictionary,
-            nil
-        )
-    }
-
-    func finalizeTranscode() -> Bool {
-        CGImageDestinationFinalize(self)
     }
 }
