@@ -230,7 +230,8 @@ package final class ImagePipeline {
         let sourceImage: CGImage
         let sourceRect: Rect
         let orientation: WIImageOrientation
-        let factor = geometry.subsampleFactor(for: descriptor.format, hasAlpha: descriptor.hasAlpha)
+        let canSubsample = Self.supportsSubsampling(format: descriptor.format, hasAlpha: descriptor.hasAlpha)
+        let factor = canSubsample ? geometry.maximumSubsampleFactor : nil
         if
             factor == nil,
             usesFullOrientedSource(geometry),
@@ -298,6 +299,11 @@ package final class ImagePipeline {
         return try Self.imageIO { () throws(ImageIOError) in
             try reader.decodedThumbnail(options: options)
         }
+    }
+
+    static func supportsSubsampling(format: ImageFormat, hasAlpha: Bool?) -> Bool {
+        // Keep the existing sampling of transparent edges and PNG sources.
+        hasAlpha != true && (format == .jpeg || format == .heif)
     }
 
     private func thumbnailMaximumPixelSize(
@@ -442,10 +448,7 @@ struct RenderGeometry: Sendable, Equatable {
     let destinationRect: Rect
     let canvasBackground: WIColor?
 
-    func subsampleFactor(for format: ImageFormat, hasAlpha: Bool?) -> Int? {
-        // Keep the existing sampling of transparent edges and PNG sources.
-        guard hasAlpha != true, format == .jpeg || format == .heif else { return nil }
-
+    var maximumSubsampleFactor: Int? {
         // Leave enough source pixels for both axes, even for non-proportional resizing.
         let ratio = min(
             sourceRect.width / destinationRect.width,
